@@ -1,15 +1,15 @@
-import type {JSX} from 'solid-js';
+import type {ReactNode} from 'react';
 
-export function svgIcon(paths: JSX.Element, opts: {width?: number; class?: string} = {}) {
+export function svgIcon(paths: ReactNode, opts: {width?: number; className?: string} = {}) {
   return (
     <svg
-      class={opts.class}
+      className={opts.className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      stroke-width={opts.width ?? 2}
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      strokeWidth={opts.width ?? 2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
       {paths}
@@ -17,11 +17,11 @@ export function svgIcon(paths: JSX.Element, opts: {width?: number; class?: strin
   );
 }
 
-const ui = (d: JSX.Element) => svgIcon(d, {width: 1.9});
+const ui = (d: ReactNode) => svgIcon(d, {width: 1.9});
 
 export const Icon = {
-  chevron: () => svgIcon(<path d="m9 6 6 6-6 6" />, {width: 2.5, class: 'dk-chev'}),
-  check: () => svgIcon(<path d="m5 12 5 5 9-10" />, {width: 2.5, class: 'dk-check'}),
+  chevron: () => svgIcon(<path d="m9 6 6 6-6 6" />, {width: 2.5, className: 'dk-chev'}),
+  check: () => svgIcon(<path d="m5 12 5 5 9-10" />, {width: 2.5, className: 'dk-check'}),
   plus: () => ui(<path d="M12 5v14M5 12h14" />),
   close: () => ui(<path d="M6 6l12 12M18 6 6 18" />),
   more: () =>
@@ -169,6 +169,6 @@ export const Icon = {
         <path d="M9 7.5h1.5M13.5 7.5H15M9 11.5h1.5M13.5 11.5H15M10.5 20.5v-4h3v4" />
       </>,
     ),
-} satisfies Record<string, () => JSX.Element>;
+} satisfies Record<string, () => ReactNode>;
 
 export type IconName = keyof typeof Icon;

@@ -1,4 +1,4 @@
-import {createSignal, type Signal} from 'solid-js';
+import {useCallback, useState} from 'react';
 
 export const storage = {
   get(key: string): string | null {
@@ -26,12 +26,22 @@ export const storage = {
   },
 };
 
-export function createStoredSignal<T extends string>(key: string, fallback: T, valid: (v: string) => v is T = (_): _ is T => true): Signal<T> {
-  const stored = storage.get(key);
-  const [get, set] = createSignal<T>(stored != null && valid(stored) ? stored : fallback);
-  const setAndStore = ((v: T) => {
-    storage.set(key, v);
-    return set(() => v);
-  }) as Signal<T>[1];
-  return [get, setAndStore];
+/** useState backed by localStorage. Values failing `valid` fall back to `fallback`. */
+export function useStoredState<T extends string>(
+  key: string,
+  fallback: T,
+  valid: (v: string) => v is T = (_): _ is T => true,
+): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    const stored = storage.get(key);
+    return stored != null && valid(stored) ? stored : fallback;
+  });
+  const set = useCallback(
+    (v: T) => {
+      storage.set(key, v);
+      setValue(v);
+    },
+    [key],
+  );
+  return [value, set];
 }

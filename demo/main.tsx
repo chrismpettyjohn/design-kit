@@ -1,6 +1,6 @@
 import '../src/styles/index.css';
-import {render} from 'solid-js/web';
-import {createSignal, For, type JSX} from 'solid-js';
+import {useEffect, useState, type ReactNode} from 'react';
+import {createRoot} from 'react-dom/client';
 import {
   Accordion,
   AccordionGroup,
@@ -66,7 +66,7 @@ import {
   type ThemeVariant,
 } from '../src';
 
-function Demo(p: {title: string; children: JSX.Element}) {
+function Demo(p: {title: string; children: ReactNode}) {
   return (
     <Section heading={p.title}>
       <Stack gap={20}>{p.children}</Stack>
@@ -75,22 +75,22 @@ function Demo(p: {title: string; children: JSX.Element}) {
 }
 
 function App() {
-  const [scheme, setScheme] = createSignal<ColorScheme>('auto');
-  const [variant, setVariant] = createSignal<ThemeVariant>('app');
-  const [sheet, setSheet] = createSignal(false);
-  const [nested, setNested] = createSignal(false);
-  const [actions, setActions] = createSignal(false);
-  const [form, setForm] = createSignal(false);
-  const [range, setRange] = createSignal<'Day' | 'Week' | 'Month'>('Week');
-  const [toggle, setToggle] = createSignal(true);
-  const [day, setDay] = createSignal(new Date());
-  const [swipe, setSwipe] = createSignal(false);
-  const [query, setQuery] = createSignal('');
-  const [color, setColor] = createSignal<GradientName>('indigo');
-  const [glyph, setGlyph] = createSignal('house');
-  const [checked, setChecked] = createSignal('Home');
+  const [scheme, setScheme] = useState<ColorScheme>('auto');
+  const [variant, setVariant] = useState<ThemeVariant>('app');
+  const [sheet, setSheet] = useState(false);
+  const [nested, setNested] = useState(false);
+  const [actions, setActions] = useState(false);
+  const [form, setForm] = useState(false);
+  const [range, setRange] = useState<'Day' | 'Week' | 'Month'>('Week');
+  const [toggle, setToggle] = useState(true);
+  const [day, setDay] = useState(new Date());
+  const [swipe, setSwipe] = useState(false);
+  const [query, setQuery] = useState('');
+  const [color, setColor] = useState<GradientName>('indigo');
+  const [glyph, setGlyph] = useState('house');
+  const [checked, setChecked] = useState('Home');
 
-  applyTheme({variant: variant()});
+  useEffect(() => applyTheme({variant: 'app'}), []);
   const pickScheme = (s: ColorScheme) => (setScheme(s), applyTheme({scheme: s}));
   const pickVariant = (v: ThemeVariant) => (setVariant(v), applyTheme({variant: v}));
 
@@ -107,13 +107,11 @@ function App() {
         <Menu trigger={t => <MenuTrigger {...t} avatar={<Avatar name="Chris" size={28} />} label="chris" />}>
           <MenuHeader title="chris" detail="Signed in" />
           <MenuLabel>Collections</MenuLabel>
-          <For each={['Home', 'Office']}>
-            {c => (
-              <MenuItem checked={checked() === c} onSelect={() => setChecked(c)}>
-                {c}
-              </MenuItem>
-            )}
-          </For>
+          {['Home', 'Office'].map(c => (
+            <MenuItem key={c} checked={checked === c} onSelect={() => setChecked(c)}>
+              {c}
+            </MenuItem>
+          ))}
           <MenuSeparator />
           <MenuItem href="#">Settings</MenuItem>
           <MenuItem danger>Log Out</MenuItem>
@@ -122,7 +120,7 @@ function App() {
 
       <Container>
         <Hero
-          eyebrow="SolidJS UI library"
+          eyebrow="React UI library"
           title="@ex-operato/design-kit"
           actions={
             <>
@@ -139,8 +137,8 @@ function App() {
 
         <Demo title="Theme">
           <Row>
-            <Segmented label="Color scheme" value={scheme()} options={['auto', 'light', 'dark'] as const} onChange={pickScheme} />
-            <Segmented label="Variant" value={variant()} options={['app', 'site'] as const} onChange={pickVariant} />
+            <Segmented label="Color scheme" value={scheme} options={['auto', 'light', 'dark'] as const} onChange={pickScheme} />
+            <Segmented label="Variant" value={variant} options={['app', 'site'] as const} onChange={pickVariant} />
           </Row>
         </Demo>
 
@@ -171,7 +169,7 @@ function App() {
               {Icon.rotate()}
             </IconButton>
           </Row>
-          <div style={{'max-width': '360px'}}>
+          <div style={{maxWidth: '360px'}}>
             <Button block>Continue</Button>
           </div>
         </Demo>
@@ -191,12 +189,12 @@ function App() {
               <StatusDot tone="bad" />
               Down
             </span>
-            <Chip pressed={toggle()} onClick={() => setToggle(!toggle())}>
+            <Chip pressed={toggle} onClick={() => setToggle(!toggle)}>
               Toggle chip
             </Chip>
           </Row>
-          <Chips items={['TypeScript', 'SolidJS', 'Postgres', 'Bun', 'Vite']} />
-          <div class="dk-alerts">
+          <Chips items={['TypeScript', 'React', 'Postgres', 'Bun', 'Vite']} />
+          <div className="dk-alerts">
             <Alert icon="🔥">The hot side is above its high limit.</Alert>
             <Alert tone="warn" icon={Icon.alert()}>
               No reading for 2 hours.
@@ -207,7 +205,7 @@ function App() {
 
         <section id="app" />
         <PageHead
-          lead={<IconTile color={color()}>{Icon.house()}</IconTile>}
+          lead={<IconTile color={color}>{Icon.house()}</IconTile>}
           title="Living room"
           sub={
             <>
@@ -232,21 +230,21 @@ function App() {
 
         <ListSection title="Devices" foot="Tap a row to open it. Swipe the last row left to delete.">
           <Cell lead={<IconTile color="orange">{Icon.thermostat()}</IconTile>} title="Herpstat 4" detail="192.168.1.50" value="Online" chevron onClick={() => setSheet(true)} />
-          <Cell lead={<IconTile color="cyan">{Icon.droplet()}</IconTile>} title="Govee H5075" detail="Humidity sensor" value={<span class="dk-tone-warn">2h ago</span>} chevron onClick={() => {}} />
+          <Cell lead={<IconTile color="cyan">{Icon.droplet()}</IconTile>} title="Govee H5075" detail="Humidity sensor" value={<span className="dk-tone-warn">2h ago</span>} chevron onClick={() => {}} />
           <Cell lead={<Avatar name="Monty" />} title="Monty" detail="Ball python · Pastel" chevron href="#" />
-          <SwipeRow open={swipe()} onOpen={setSwipe} onAction={() => setSwipe(false)}>
+          <SwipeRow open={swipe} onOpen={setSwipe} onAction={() => setSwipe(false)}>
             <IconTile color="red" round>
               {Icon.bell()}
             </IconTile>
-            <span class="dk-cell-body">
-              <span class="dk-cell-title">Feeding reminder</span>
-              <span class="dk-cell-detail">Every 10 days</span>
+            <span className="dk-cell-body">
+              <span className="dk-cell-title">Feeding reminder</span>
+              <span className="dk-cell-detail">Every 10 days</span>
             </span>
           </SwipeRow>
         </ListSection>
 
         <ListSection title="Settings" collapse="demo-settings">
-          <Cell title="Notifications" trailing={<Toggle checked={toggle()} onChange={setToggle} label="Notifications" />} />
+          <Cell title="Notifications" trailing={<Toggle checked={toggle} onChange={setToggle} label="Notifications" />} />
           <Cell label="Name">
             <input placeholder="Monty" />
           </Cell>
@@ -263,10 +261,10 @@ function App() {
           <AccordionGroup>
             <Accordion label="Hot side" value="88 – 92°">
               <div style={{padding: '12px 16px'}}>
-                <Segmented value={range()} options={['Day', 'Week', 'Month'] as const} onChange={setRange} />
+                <Segmented value={range} options={['Day', 'Week', 'Month'] as const} onChange={setRange} />
               </div>
               <Cell child title="Average" value="90.1°" />
-              <Cell child title="Peak" value={<span class="dk-tone-bad">95.4°</span>} />
+              <Cell child title="Peak" value={<span className="dk-tone-bad">95.4°</span>} />
             </Accordion>
             <Accordion label="Cool side" value="74 – 79°">
               <Cell child title="Average" value="76.0°" />
@@ -275,22 +273,22 @@ function App() {
         </ListSection>
 
         <ListSection title="Activity">
-          <WeekStrip selected={day()} onSelect={setDay} dots={dots} />
-          <MonthCalendar selected={day()} onSelect={setDay} dots={dots} />
-          <Cell title={day().toDateString()} value="2 logs" />
+          <WeekStrip selected={day} onSelect={setDay} dots={dots} />
+          <MonthCalendar selected={day} onSelect={setDay} dots={dots} />
+          <Cell title={day.toDateString()} value="2 logs" />
         </ListSection>
 
         <ListSection title="Pickers">
           <Cell stack>
             <SwatchPicker
-              value={color()}
+              value={color}
               onChange={setColor}
               options={COLOR_NAMES.map(k => ({value: k, color: gradient(k), label: k}))}
             />
             <GlyphPicker
-              value={glyph()}
+              value={glyph}
               onChange={setGlyph}
-              color={gradient(color())}
+              color={gradient(color)}
               options={(['house', 'building', 'monitor', 'shield', 'people', 'plug', 'bell', 'cloud'] as const).map(k => ({value: k, label: k, glyph: Icon[k]}))}
             />
           </Cell>
@@ -303,14 +301,14 @@ function App() {
         <section id="site" />
         <Section
           heading="Posts"
-          aside={<SearchField value={query()} onInput={setQuery} placeholder="Search posts" />}
+          aside={<SearchField value={query} onInput={setQuery} placeholder="Search posts" />}
         >
-          <div class="dk-post-scroll">
-            <PostList posts={posts.filter(p => p.title.toLowerCase().includes(query().toLowerCase()))} />
+          <div className="dk-post-scroll">
+            <PostList posts={posts.filter(p => p.title.toLowerCase().includes(query.toLowerCase()))} />
           </div>
         </Section>
 
-        <Section style={{'text-align': 'center', padding: '32px 0 40px'}}>
+        <Section style={{textAlign: 'center', padding: '32px 0 40px'}}>
           <Meta as="p">Trusted by teams at</Meta>
           <Marquee items={brands} label="Brands">
             {b => <span>{b}</span>}
@@ -361,7 +359,7 @@ function App() {
         </Section>
 
         <Section heading="Form field">
-          <Stack class="demo-narrow">
+          <Stack className="demo-narrow">
             <Field label="Email" placeholder="you@example.com" />
             <Field label="Outline" outline placeholder="Outline style" />
           </Stack>
@@ -370,25 +368,25 @@ function App() {
 
       <Footer start={`© ${new Date().getFullYear()} @ex-operato/design-kit`} links={[{label: 'GitHub', href: '#'}, {label: 'RSS', href: '#'}]} />
 
-      <Sheet open={sheet()} onClose={() => setSheet(false)} title="Basking">
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Basking">
         <SheetHero art={<IconTile color="yellow" size={56} round>{Icon.bulb()}</IconTile>} title="104°" sub="Above the 95° high limit" />
         <ListSection title="Zone">
           <Cell title="Sensor" value="Probe 2" chevron onClick={() => setNested(true)} />
-          <Cell title="Alerts" trailing={<Toggle checked={toggle()} onChange={setToggle} />} />
+          <Cell title="Alerts" trailing={<Toggle checked={toggle} onChange={setToggle} />} />
         </ListSection>
       </Sheet>
-      <Sheet open={nested()} onClose={() => setNested(false)} title="Sensor">
+      <Sheet open={nested} onClose={() => setNested(false)} title="Sensor">
         <ListSection>
-          <For each={['Probe 1', 'Probe 2', 'Probe 3']}>{s => <Cell title={s} checked={s === 'Probe 2'} onClick={() => setNested(false)} />}</For>
+          {['Probe 1', 'Probe 2', 'Probe 3'].map(s => <Cell key={s} title={s} checked={s === 'Probe 2'} onClick={() => setNested(false)} />)}
         </ListSection>
       </Sheet>
       <ActionSheet
-        open={actions()}
+        open={actions}
         onClose={() => setActions(false)}
         title="Monty"
         actions={[{label: 'Edit', run: () => {}}, {label: 'Move to…', run: () => {}}, {label: 'Delete', danger: true, run: () => {}}]}
       />
-      <FormSheet open={form()} title="New snake" onClose={() => setForm(false)} onSubmit={async () => setForm(false)} foot="Name is required.">
+      <FormSheet open={form} title="New snake" onClose={() => setForm(false)} onSubmit={async () => setForm(false)} foot="Name is required.">
         <Cell label="Name">
           <input name="name" placeholder="Monty" />
         </Cell>
@@ -400,4 +398,6 @@ function App() {
   );
 }
 
-render(() => <App />, document.body);
+const root = document.createElement('div');
+document.body.append(root);
+createRoot(root).render(<App />);

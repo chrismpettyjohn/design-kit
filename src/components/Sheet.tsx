@@ -1,155 +1,174 @@
-import {slots} from '../utils/slots';
 import {Icon} from './icons';
 import {Cell, Group, ListSection} from './List';
-import {px} from '../utils/cx';
-import {createAction} from '../utils/action';
-import {createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX} from 'solid-js';
+import {cx, has, px, vars} from '../utils/cx';
+import {useAction} from '../utils/action';
+import {create} from 'zustand';
+import {Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 
 type StackEntry = {close: () => void};
-const [sheetStack, setSheetStack] = createSignal<StackEntry[]>([]);
+
+type SheetStackState = {entries: StackEntry[]; push: (e: StackEntry) => void; remove: (e: StackEntry) => void};
+
+/** Every open sheet, bottom to top. Nested sheets read their depth from here. */
+export const useSheetStack = create<SheetStackState>(set => ({
+  entries: [],
+  push: e => set(s => (s.entries.includes(e) ? s : {entries: [...s.entries, e]})),
+  remove: e => set(s => (s.entries.includes(e) ? {entries: s.entries.filter(x => x !== e)} : s)),
+}));
+const sheetStack = useSheetStack.getState();
 
 export type SheetProps = {
   open: boolean;
   onClose: () => void;
   onCancel?: () => void;
-  title?: JSX.Element;
-  done?: JSX.Element;
+  title?: ReactNode;
+  done?: ReactNode;
   closeButton?: boolean;
   closeLabel?: string;
   cancelLabel?: string;
   backLabel?: string;
   width?: number;
   locked?: boolean;
-  children: JSX.Element;
+  children: ReactNode;
 };
 
 export function Sheet(props: SheetProps) {
-  let el!: HTMLDialogElement;
-  const entry: StackEntry = {close: () => props.onClose()};
-  const depth = createMemo(() => (props.open ? sheetStack().indexOf(entry) : -1));
-  const nested = () => depth() > 0;
-  const covered = createMemo(() => depth() >= 0 && depth() < sheetStack().length - 1);
-  const [popped, setPopped] = createSignal(false);
-  createEffect(() => {
-    if (props.open && !el.open) {
-      setSheetStack(s => [...s, entry]);
-      el.showModal();
-    } else if (!props.open && el.open) {
-      setSheetStack(s => s.filter(e => e !== entry));
-      el.close();
+  const ref = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(props.onClose);
+  onCloseRef.current = props.onClose;
+  const [entry] = useState<StackEntry>(() => ({close: () => onCloseRef.current()}));
+  const stack = useSheetStack(s => s.entries);
+  const depth = props.open ? stack.indexOf(entry) : -1;
+  const nested = depth > 0;
+  const covered = depth >= 0 && depth < stack.length - 1;
+
+  const [wasCovered, setWasCovered] = useState(covered);
+  const [popped, setPopped] = useState(false);
+  if (wasCovered !== covered) {
+    setWasCovered(covered);
+    if (wasCovered && !covered) setPopped(true);
+  }
+
+  useEffect(() => {
+    const el = ref.current!;
+    if (!props.open) {
+      if (el.open) el.close();
+      return;
     }
-  });
-  createEffect<boolean>(was => {
-    const now = covered();
-    if (was && !now) setPopped(true);
-    return now;
-  }, false);
-  onCleanup(() => setSheetStack(s => s.filter(e => e !== entry)));
-  const dismissAll = () => [...sheetStack()].reverse().forEach(e => e.close());
+    let live = true;
+    const show = () => {
+      if (!live) return;
+      sheetStack.push(entry);
+      if (!el.open) el.showModal();
+      [...el.querySelectorAll<HTMLElement>('[data-autofocus]')].find(f => f.closest('dialog') === el)?.focus();
+    };
+    const parent = el.parentElement?.closest('dialog');
+    if (parent && !parent.open) queueMicrotask(show);
+    else show();
+    return () => {
+      live = false;
+      sheetStack.remove(entry);
+    };
+  }, [props.open, entry]);
+
+  const dismissAll = () => [...useSheetStack.getState().entries].reverse().forEach(e => e.close());
   const cancel = () => (props.onCancel ?? props.onClose)();
   return (
     <dialog
-      ref={el}
-      class="dk-sheet"
-      classList={{nested: nested(), covered: covered(), popped: popped()}}
-      style={{'--dk-sheet-width': px(props.width)}}
-      onAnimationEnd={e => e.target === el && setPopped(false)}
+      ref={ref}
+      className={cx('dk-sheet', nested && 'nested', covered && 'covered', popped && 'popped')}
+      style={vars({'--dk-sheet-width': px(props.width)})}
+      onAnimationEnd={e => e.target === ref.current && setPopped(false)}
       onKeyDown={e => e.key === 'Escape' && props.locked && e.preventDefault()}
       onCancel={e => props.locked && e.preventDefault()}
       onClose={() => props.open && props.onClose()}
-      onClick={e => e.target === el && !props.locked && dismissAll()}
+      onClick={e => e.target === ref.current && !props.locked && dismissAll()}
     >
-      <Show when={props.open}>
-        <header class="dk-sheet-bar">
-          <Show
-            when={nested()}
-            fallback={
-              <Show when={props.closeButton !== false} fallback={<div />}>
-                <button type="button" onClick={cancel}>
-                  {props.done ? (props.cancelLabel ?? 'Cancel') : (props.closeLabel ?? 'Close')}
-                </button>
-              </Show>
-            }
-          >
-            <button type="button" class="dk-sheet-back" onClick={cancel}>
-              {Icon.chevron()}
-              {props.backLabel ?? 'Back'}
-            </button>
-          </Show>
-          <h2>{props.title}</h2>
-          <div>{props.done}</div>
-        </header>
-        <div class="dk-sheet-body">{props.children}</div>
-      </Show>
+      {props.open && (
+        <>
+          <header className="dk-sheet-bar">
+            {nested ? (
+              <button type="button" className="dk-sheet-back" onClick={cancel}>
+                {Icon.chevron()}
+                {props.backLabel ?? 'Back'}
+              </button>
+            ) : props.closeButton !== false ? (
+              <button type="button" onClick={cancel}>
+                {props.done ? (props.cancelLabel ?? 'Cancel') : (props.closeLabel ?? 'Close')}
+              </button>
+            ) : (
+              <div />
+            )}
+            <h2>{props.title}</h2>
+            <div>{props.done}</div>
+          </header>
+          <div className="dk-sheet-body">{props.children}</div>
+        </>
+      )}
     </dialog>
   );
 }
 
-export function SheetHero(props: {art?: JSX.Element; title: JSX.Element; sub?: JSX.Element; children?: JSX.Element}) {
-  const s = slots(props, ['sub']);
+export function SheetHero(props: {art?: ReactNode; title: ReactNode; sub?: ReactNode; children?: ReactNode}) {
   return (
-    <div class="dk-sheet-hero">
+    <div className="dk-sheet-hero">
       {props.art}
       <h1>{props.title}</h1>
-      <Show when={s.sub()}>
-        <p>{s.sub()}</p>
-      </Show>
+      {has(props.sub) && <p>{props.sub}</p>}
       {props.children}
     </div>
   );
 }
 
-export type SheetAction = {label: string; danger?: boolean} & ({run: () => void; expand?: never} | {expand: () => JSX.Element; run?: never});
+export type SheetAction = {label: string; danger?: boolean} & ({run: () => void; expand?: never} | {expand: () => ReactNode; run?: never});
 
-export function ActionSheet(props: {open: boolean; onClose: () => void; title?: JSX.Element; actions: SheetAction[]}) {
-  const [openLabel, setOpenLabel] = createSignal<string | null>(null);
-  createEffect(() => {
-    if (!props.open) setOpenLabel(null);
-  });
+export function ActionSheet(props: {open: boolean; onClose: () => void; title?: ReactNode; actions: SheetAction[]}) {
+  const [openLabel, setOpenLabel] = useState<string | null>(null);
+  if (!props.open && openLabel !== null) setOpenLabel(null);
   return (
     <Sheet open={props.open} onClose={props.onClose} title={props.title} closeButton={false}>
       <Group>
-        <For each={props.actions}>
-          {a => (
-            <>
-              <Cell
-                action={!a.danger}
-                danger={a.danger}
-                aria-expanded={a.expand ? openLabel() === a.label : undefined}
-                onClick={() => {
-                  if (a.expand) setOpenLabel(openLabel() === a.label ? null : a.label);
-                  else {
-                    props.onClose();
-                    a.run();
-                  }
-                }}
-              >
-                {a.label}
-              </Cell>
-              <Show when={a.expand && openLabel() === a.label}>{a.expand!()}</Show>
-            </>
-          )}
-        </For>
+        {props.actions.map(a => (
+          <Fragment key={a.label}>
+            <Cell
+              action={!a.danger}
+              danger={a.danger}
+              aria-expanded={a.expand ? openLabel === a.label : undefined}
+              onClick={() => {
+                if (a.expand) setOpenLabel(openLabel === a.label ? null : a.label);
+                else {
+                  props.onClose();
+                  a.run();
+                }
+              }}
+            >
+              {a.label}
+            </Cell>
+            {a.expand && openLabel === a.label && a.expand()}
+          </Fragment>
+        ))}
       </Group>
     </Sheet>
   );
 }
 
-export const formValue = (e: SubmitEvent, name: string) => String(new FormData(e.currentTarget as HTMLFormElement).get(name) ?? '').trim();
+/** Reads a trimmed form field from a submit event. Safe to call after an `await`. */
+export const formValue = (e: {target: EventTarget | null}, name: string) =>
+  String(new FormData(e.target as HTMLFormElement).get(name) ?? '').trim();
 
 export function FormSheet(props: {
   open: boolean;
-  title: JSX.Element;
+  title: ReactNode;
   onClose: () => void;
-  onSubmit: (e: SubmitEvent) => Promise<unknown>;
+  onSubmit: (e: FormEvent<HTMLFormElement>) => Promise<unknown>;
   doneLabel?: string;
-  foot?: JSX.Element;
-  before?: JSX.Element;
-  after?: JSX.Element;
-  children: JSX.Element;
+  foot?: ReactNode;
+  before?: ReactNode;
+  after?: ReactNode;
+  children: ReactNode;
 }) {
-  const {busy, error, setError, run} = createAction();
-  let form!: HTMLFormElement;
+  const {busy, error, setError, run} = useAction();
+  const form = useRef<HTMLFormElement>(null);
   return (
     <Sheet
       open={props.open}
@@ -159,7 +178,7 @@ export function FormSheet(props: {
         props.onClose();
       }}
       done={
-        <button type="button" disabled={busy()} onClick={() => form.requestSubmit()}>
+        <button type="button" disabled={busy} onClick={() => form.current?.requestSubmit()}>
           {props.doneLabel ?? 'Done'}
         </button>
       }
@@ -172,7 +191,7 @@ export function FormSheet(props: {
         }}
       >
         {props.before}
-        <ListSection foot={error() ? <span class="dk-error">{error()}</span> : props.foot}>{props.children}</ListSection>
+        <ListSection foot={error ? <span className="dk-error">{error}</span> : props.foot}>{props.children}</ListSection>
         <button hidden />
       </form>
       {props.after}

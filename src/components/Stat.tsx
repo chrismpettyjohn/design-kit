@@ -1,11 +1,9 @@
-import {cx} from '../utils/cx';
-import {Dynamic} from 'solid-js/web';
-import {slots} from '../utils/slots';
-import {Show, type JSX} from 'solid-js';
+import type {ReactNode} from 'react';
+import {cx, has, vars} from '../utils/cx';
 
-export function StatGrid(props: {columns?: number; class?: string; children: JSX.Element}) {
+export function StatGrid(props: {columns?: number; className?: string; children: ReactNode}) {
   return (
-    <div class={cx('dk-stats', props.class)} style={{'--dk-stats-cols': props.columns}}>
+    <div className={cx('dk-stats', props.className)} style={vars({'--dk-stats-cols': props.columns})}>
       {props.children}
     </div>
   );
@@ -14,67 +12,57 @@ export function StatGrid(props: {columns?: number; class?: string; children: JSX
 export type StatState = 'alert' | 'stale' | 'empty';
 
 export function Stat(props: {
-  icon?: JSX.Element;
+  icon?: ReactNode;
   color?: string;
-  value?: JSX.Element;
-  unit?: JSX.Element;
-  label: JSX.Element;
-  sub?: JSX.Element;
+  value?: ReactNode;
+  unit?: ReactNode;
+  label: ReactNode;
+  sub?: ReactNode;
   progress?: number;
   tone?: 'ok' | 'warn' | 'bad';
   state?: StatState;
   softIcon?: boolean;
   onClick?: () => void;
-  class?: string;
+  className?: string;
 }) {
-  const s = slots(props, ['icon', 'value', 'unit', 'sub']);
+  const Tag = props.onClick ? 'button' : 'div';
   return (
-    <Dynamic
-      component={props.onClick ? 'button' : 'div'}
-      type={props.onClick ? 'button' : undefined}
-      class={cx('dk-stat', props.tone, props.state, props.softIcon && 'soft', props.class)}
-      style={{'--dk-stat-c': props.color}}
-      onClick={() => props.onClick?.()}
+    <Tag
+      {...(props.onClick ? {type: 'button' as const, onClick: () => props.onClick?.()} : {})}
+      className={cx('dk-stat', props.tone, props.state, props.softIcon && 'soft', props.className)}
+      style={vars({'--dk-stat-c': props.color})}
     >
-      <div class="dk-stat-top">
-        <Show when={s.icon()}>
-          <span class="dk-stat-icon">{s.icon()}</span>
-        </Show>
-        <Show when={s.value() != null}>
-          <span class="dk-stat-value">
-            {s.value()}
-            <Show when={s.unit()}>
-              <small>{s.unit()}</small>
-            </Show>
+      <div className="dk-stat-top">
+        {has(props.icon) && <span className="dk-stat-icon">{props.icon}</span>}
+        {props.value != null && (
+          <span className="dk-stat-value">
+            {props.value}
+            {has(props.unit) && <small>{props.unit}</small>}
           </span>
-        </Show>
+        )}
       </div>
-      <Show when={props.progress != null}>
-        <Meter value={props.progress!} />
-      </Show>
-      <div class="dk-stat-text">
-        <span class="dk-stat-label">{props.label}</span>
-        <Show when={s.sub()}>
-          <span class="dk-stat-sub">{s.sub()}</span>
-        </Show>
+      {props.progress != null && <Meter value={props.progress} />}
+      <div className="dk-stat-text">
+        <span className="dk-stat-label">{props.label}</span>
+        {has(props.sub) && <span className="dk-stat-sub">{props.sub}</span>}
       </div>
-    </Dynamic>
+    </Tag>
   );
 }
 
 export function Meter(props: {value: number; color?: string; label?: string}) {
-  const v = () => Math.max(0, Math.min(1, props.value));
+  const v = Math.max(0, Math.min(1, props.value));
   return (
     <div
-      class="dk-meter"
+      className="dk-meter"
       role="meter"
       aria-label={props.label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(v() * 100)}
-      style={{'--dk-meter-c': props.color}}
+      aria-valuenow={Math.round(v * 100)}
+      style={vars({'--dk-meter-c': props.color})}
     >
-      <span style={{'--dk-meter-v': v()}} />
+      <span style={vars({'--dk-meter-v': v})} />
     </div>
   );
 }

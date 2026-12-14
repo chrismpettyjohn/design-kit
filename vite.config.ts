@@ -1,11 +1,11 @@
 import {defineConfig} from 'vite';
-import solid from 'vite-plugin-solid';
+import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [react()],
   build: {
     lib: {entry: 'src/index.ts', formats: ['es'], fileName: () => 'index.js'},
-    rollupOptions: {external: [/^solid-js/]},
+    rollupOptions: {external: [/^react($|\/)/, /^react-dom($|\/)/, /^zustand($|\/)/]},
     emptyOutDir: false,
     sourcemap: true,
   },

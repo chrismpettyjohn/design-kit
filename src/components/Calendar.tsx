@@ -1,7 +1,8 @@
 import {Icon} from './icons';
 import {PillButton} from './Button';
-import {createSwipe} from '../utils/gesture';
-import {createEffect, createMemo, createSelector, createSignal, For, on, Show} from 'solid-js';
+import {cx, vars} from '../utils/cx';
+import {useSwipe} from '../utils/gesture';
+import {useMemo, useState, type KeyboardEvent} from 'react';
 import {addDays, addMonths, daysInMonth, dayKey, isFuture, longDay, midnight, monthOf, weekday, weekOf} from '../utils/date';
 
 const MAX_DOTS = 3;
@@ -18,62 +19,68 @@ export type DayPickerProps = {
 };
 
 const blocked = (p: DayPickerProps, d: Date) => !p.allowFuture && isFuture(d);
-const sameTime = (a: Date, b: Date) => a.getTime() === b.getTime();
 
-function createSlide(page: () => Date) {
-  const [dir, setDir] = createSignal(0);
-  createEffect(on(page, (n, prev) => prev != null && setDir(Math.sign(n.getTime() - prev.getTime()))));
+/** Direction the visible page last moved in: -1, 0 or 1. */
+function useSlide(page: number) {
+  const [prev, setPrev] = useState(page);
+  const [dir, setDir] = useState(0);
+  if (page !== prev) {
+    setPrev(page);
+    setDir(Math.sign(page - prev));
+  }
   return dir;
 }
 
-const arrowKeys = (p: DayPickerProps) => (e: KeyboardEvent) => {
+const arrowKeys = (p: DayPickerProps) => (e: KeyboardEvent<HTMLElement>) => {
   const n = STEP[e.key];
   if (!n) return;
   e.preventDefault();
   const next = addDays(p.selected, n);
   if (blocked(p, next)) return;
-  const group = e.currentTarget as HTMLElement;
+  const group = e.currentTarget;
   p.onSelect(next);
-  queueMicrotask(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+  setTimeout(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
 };
 
 function DayCell(p: {picker: DayPickerProps; day: Date; picked: boolean; dow?: boolean}) {
-  const extra = () => p.picker.describe?.(p.day);
+  const extra = p.picker.describe?.(p.day);
   const label = longDay(p.day);
   return (
     <button
       type="button"
       role="radio"
-      class="dk-cal-day"
-      classList={{today: dayKey(p.day) === dayKey(new Date())}}
+      className={cx('dk-cal-day', dayKey(p.day) === dayKey(new Date()) && 'today')}
       aria-checked={p.picked}
-      aria-label={extra() ? `${label}, ${extra()}` : label}
-      tabindex={p.picked ? 0 : -1}
+      aria-label={extra ? `${label}, ${extra}` : label}
+      tabIndex={p.picked ? 0 : -1}
       disabled={blocked(p.picker, p.day)}
       onClick={() => p.picker.onSelect(p.day)}
     >
-      <Show when={p.dow}>
-        <span class="dk-cal-dow">{weekday(p.day)}</span>
-      </Show>
-      <span class="dk-cal-num">{p.day.getDate()}</span>
-      <span class="dk-cal-dots">
-        <For each={p.picker.dots?.(p.day).slice(0, MAX_DOTS)}>{c => <i style={{background: c}} />}</For>
+      {p.dow && <span className="dk-cal-dow">{weekday(p.day)}</span>}
+      <span className="dk-cal-num">{p.day.getDate()}</span>
+      <span className="dk-cal-dots">
+        {p.picker.dots?.(p.day).slice(0, MAX_DOTS).map((c, i) => <i key={i} style={{background: c}} />)}
       </span>
     </button>
   );
 }
 
 function Days(p: {picker: DayPickerProps; days: Date[]; dow?: boolean}) {
-  const picked = createSelector(() => dayKey(p.picker.selected));
-  return <For each={p.days}>{d => <DayCell picker={p.picker} day={d} picked={picked(dayKey(d))} dow={p.dow} />}</For>;
+  const picked = dayKey(p.picker.selected);
+  return (
+    <>
+      {p.days.map(d => (
+        <DayCell key={d.getTime()} picker={p.picker} day={d} picked={dayKey(d) === picked} dow={p.dow} />
+      ))}
+    </>
+  );
 }
 
 function NavButton(p: {unit: string; next?: boolean; disabled?: boolean; onClick: () => void}) {
   return (
     <button
       type="button"
-      class="dk-cal-nav"
-      classList={{next: p.next}}
+      className={cx('dk-cal-nav', p.next && 'next')}
       aria-label={`${p.next ? 'Next' : 'Previous'} ${p.unit}`}
       disabled={p.disabled}
       onClick={() => p.onClick()}
@@ -84,57 +91,73 @@ function NavButton(p: {unit: string; next?: boolean; disabled?: boolean; onClick
 }
 
 export function WeekStrip(p: DayPickerProps) {
-  const week = createMemo(() => weekOf(p.selected), undefined, {equals: sameTime});
-  const days = createMemo(() => Array.from({length: 7}, (_, i) => addDays(week(), i)));
-  const dir = createSlide(week);
-  const atLatest = () => blocked(p, addDays(week(), 7));
+  const weekTime = weekOf(p.selected).getTime();
+  const days = useMemo(() => Array.from({length: 7}, (_, i) => addDays(new Date(weekTime), i)), [weekTime]);
+  const week = days[0];
+  const dir = useSlide(weekTime);
+  const atLatest = blocked(p, addDays(week, 7));
   const shift = (n: number) => {
-    if (n > 0 && atLatest()) return;
+    if (n > 0 && atLatest) return;
     const next = addDays(p.selected, 7 * n);
     p.onSelect(blocked(p, next) ? midnight(new Date()) : next);
   };
+  const swipe = useSwipe(shift);
   return (
-    <div class="dk-week" {...createSwipe(shift)}>
+    <div className="dk-week" {...swipe}>
       <NavButton unit="week" onClick={() => shift(-1)} />
-      <div class="dk-week-days" role="radiogroup" aria-label="Day" style={{'--dk-dir': dir()}} onKeyDown={arrowKeys(p)}>
-        <Days picker={p} days={days()} dow />
+      <div className="dk-week-days" role="radiogroup" aria-label="Day" style={vars({'--dk-dir': dir})} onKeyDown={arrowKeys(p)}>
+        <Days picker={p} days={days} dow />
       </div>
-      <NavButton unit="week" next disabled={atLatest()} onClick={() => shift(1)} />
+      <NavButton unit="week" next disabled={atLatest} onClick={() => shift(1)} />
     </div>
   );
 }
 
+const HEADER = () => Array.from({length: 7}, (_, i) => weekday(addDays(weekOf(new Date()), i)));
+
 export function MonthCalendar(p: DayPickerProps & {todayLabel?: string}) {
-  const month = createMemo(() => monthOf(p.selected), undefined, {equals: sameTime});
-  const days = createMemo(() => Array.from({length: daysInMonth(month())}, (_, i) => addDays(month(), i)));
-  const header = Array.from({length: 7}, (_, i) => weekday(addDays(weekOf(new Date()), i)));
-  const dir = createSlide(month);
-  const thisMonth = () => sameTime(month(), monthOf(new Date()));
-  const title = () => (month().getFullYear() === new Date().getFullYear() ? MONTH : MONTH_YEAR).format(month());
+  const monthTime = monthOf(p.selected).getTime();
+  const month = useMemo(() => new Date(monthTime), [monthTime]);
+  const days = useMemo(() => Array.from({length: daysInMonth(month)}, (_, i) => addDays(month, i)), [month]);
+  const [header] = useState(HEADER);
+  const dir = useSlide(monthTime);
+  const thisMonth = monthTime === monthOf(new Date()).getTime();
+  const title = (month.getFullYear() === new Date().getFullYear() ? MONTH : MONTH_YEAR).format(month);
   const today = () => p.onSelect(midnight(new Date()));
   const shift = (n: number) => {
-    if (n > 0 && !p.allowFuture && thisMonth()) return;
-    const next = addMonths(month(), n);
-    if (sameTime(next, monthOf(new Date()))) today();
+    if (n > 0 && !p.allowFuture && thisMonth) return;
+    const next = addMonths(month, n);
+    if (next.getTime() === monthOf(new Date()).getTime()) today();
     else p.onSelect(next);
   };
+  const swipe = useSwipe(shift);
   return (
-    <div class="dk-month" {...createSwipe(shift)}>
-      <div class="dk-month-head">
-        <span class="dk-month-title" aria-live="polite">
-          {title()}
+    <div className="dk-month" {...swipe}>
+      <div className="dk-month-head">
+        <span className="dk-month-title" aria-live="polite">
+          {title}
         </span>
-        <PillButton hidden={thisMonth()} onClick={today}>
+        <PillButton hidden={thisMonth} onClick={today}>
           {p.todayLabel ?? 'Today'}
         </PillButton>
         <NavButton unit="month" onClick={() => shift(-1)} />
-        <NavButton unit="month" next disabled={!p.allowFuture && thisMonth()} onClick={() => shift(1)} />
+        <NavButton unit="month" next disabled={!p.allowFuture && thisMonth} onClick={() => shift(1)} />
       </div>
-      <div class="dk-month-grid" aria-hidden="true">
-        <For each={header}>{d => <span class="dk-cal-dow">{d}</span>}</For>
+      <div className="dk-month-grid" aria-hidden="true">
+        {header.map((d, i) => (
+          <span key={i} className="dk-cal-dow">
+            {d}
+          </span>
+        ))}
       </div>
-      <div class="dk-month-grid" role="radiogroup" aria-label="Day" style={{'--dk-dir': dir(), '--dk-lead': month().getDay()}} onKeyDown={arrowKeys(p)}>
-        <Days picker={p} days={days()} />
+      <div
+        className="dk-month-grid"
+        role="radiogroup"
+        aria-label="Day"
+        style={vars({'--dk-dir': dir, '--dk-lead': month.getDay()})}
+        onKeyDown={arrowKeys(p)}
+      >
+        <Days picker={p} days={days} />
       </div>
     </div>
   );

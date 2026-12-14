@@ -1,105 +1,97 @@
-import {slots} from '../utils/slots';
 import {Icon} from './icons';
-import {cx, px} from '../utils/cx';
-import {Dynamic} from 'solid-js/web';
-import {onDismiss} from '../utils/dismiss';
-import {createContext, createSignal, Show, splitProps, useContext, type JSX} from 'solid-js';
+import {cx, has, px} from '../utils/cx';
+import {useDismiss} from '../utils/dismiss';
+import {createContext, useContext, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode} from 'react';
 
-const MenuContext = createContext<{close: () => void}>();
+const MenuContext = createContext<{close: () => void} | undefined>(undefined);
 
 export function Menu(props: {
-  trigger: (p: {open: boolean; toggle: () => void}) => JSX.Element;
+  trigger: (p: {open: boolean; toggle: () => void}) => ReactNode;
   align?: 'start' | 'end';
   minWidth?: number;
-  children: JSX.Element;
+  children: ReactNode;
 }) {
-  const [open, setOpen] = createSignal(false);
-  let root: HTMLDivElement | undefined;
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const close = () => setOpen(false);
-  onDismiss(() => root, close, open);
+  useDismiss(root, close, open);
   return (
     <MenuContext.Provider value={{close}}>
-      <div class="dk-menu" ref={root}>
-        {props.trigger({
-          get open() {
-            return open();
-          },
-          toggle: () => setOpen(!open()),
-        })}
-        <Show when={open()}>
-          <div class={cx('dk-menu-pop', props.align ?? 'end')} role="menu" style={{'min-width': px(props.minWidth)}}>
+      <div className="dk-menu" ref={root}>
+        {props.trigger({open, toggle: () => setOpen(o => !o)})}
+        {open && (
+          <div className={cx('dk-menu-pop', props.align ?? 'end')} role="menu" style={{minWidth: px(props.minWidth)}}>
             {props.children}
           </div>
-        </Show>
+        )}
       </div>
     </MenuContext.Provider>
   );
 }
 
-export function MenuTrigger(props: {open: boolean; toggle: () => void; avatar?: JSX.Element; label?: JSX.Element}) {
-  const s = slots(props, ['label']);
+export function MenuTrigger(props: {open: boolean; toggle: () => void; avatar?: ReactNode; label?: ReactNode}) {
   return (
-    <button type="button" class="dk-menu-trigger" aria-haspopup="menu" aria-expanded={props.open} onClick={() => props.toggle()}>
+    <button type="button" className="dk-menu-trigger" aria-haspopup="menu" aria-expanded={props.open} onClick={() => props.toggle()}>
       {props.avatar}
-      <Show when={s.label()}>
-        <span class="dk-menu-trigger-label">{s.label()}</span>
-      </Show>
+      {has(props.label) && <span className="dk-menu-trigger-label">{props.label}</span>}
     </button>
   );
 }
 
-export function MenuItem(
-  props: {
-    icon?: JSX.Element;
-    checked?: boolean;
-    danger?: boolean;
-    active?: boolean;
-    href?: string;
-    keepOpen?: boolean;
-    disabled?: boolean;
-    onSelect?: () => void;
-    children: JSX.Element;
-  } & Omit<JSX.HTMLAttributes<HTMLElement>, 'onSelect' | 'ref'>,
-) {
+export function MenuItem({
+  icon,
+  checked,
+  danger,
+  active,
+  href,
+  keepOpen,
+  disabled,
+  onSelect,
+  children,
+  className,
+  ...rest
+}: {
+  icon?: ReactNode;
+  checked?: boolean;
+  danger?: boolean;
+  active?: boolean;
+  href?: string;
+  keepOpen?: boolean;
+  disabled?: boolean;
+  onSelect?: () => void;
+  children: ReactNode;
+} & Omit<HTMLAttributes<HTMLElement>, 'onSelect'>) {
   const ctx = useContext(MenuContext);
-  const [own, rest] = splitProps(props, ['icon', 'checked', 'danger', 'active', 'href', 'keepOpen', 'disabled', 'onSelect', 'children', 'class']);
-  const s = slots(own, ['icon']);
   const select = (e: MouseEvent) => {
-    if (own.disabled) return e.preventDefault();
-    own.onSelect?.();
-    if (!own.keepOpen) ctx?.close();
+    if (disabled) return e.preventDefault();
+    onSelect?.();
+    if (!keepOpen) ctx?.close();
   };
+  const Tag = href ? 'a' : 'button';
+  const tagProps = href ? {href, 'aria-disabled': disabled ? true : undefined} : {type: 'button' as const, disabled};
   return (
-    <Dynamic
-      component={own.href ? 'a' : 'button'}
-      type={own.href ? undefined : 'button'}
-      href={own.href}
-      role={own.checked === undefined ? 'menuitem' : 'menuitemradio'}
-      aria-checked={own.checked}
-      disabled={own.href ? undefined : own.disabled}
-      aria-disabled={own.href && own.disabled ? true : undefined}
+    <Tag
+      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={checked}
+      {...tagProps}
       {...rest}
-      class={cx('dk-menu-item', own.danger && 'danger', own.active && 'active', own.class)}
+      className={cx('dk-menu-item', danger && 'danger', active && 'active', className)}
       onClick={select}
     >
-      <Show when={s.icon()}>
-        <span class="dk-menu-item-icon">{s.icon()}</span>
-      </Show>
-      <span class="dk-menu-item-text">{own.children}</span>
-      <Show when={own.checked}>{Icon.check()}</Show>
-    </Dynamic>
+      {has(icon) && <span className="dk-menu-item-icon">{icon}</span>}
+      <span className="dk-menu-item-text">{children}</span>
+      {checked && Icon.check()}
+    </Tag>
   );
 }
 
-export const MenuHeader = (props: {title: JSX.Element; detail?: JSX.Element}) => (
-  <div class="dk-menu-head">
+export const MenuHeader = (props: {title: ReactNode; detail?: ReactNode}) => (
+  <div className="dk-menu-head">
     <span>{props.title}</span>
-    <Show when={props.detail}>
-      <span>{props.detail}</span>
-    </Show>
+    {has(props.detail) && <span>{props.detail}</span>}
   </div>
 );
 
-export const MenuLabel = (props: {children: JSX.Element}) => <div class="dk-menu-label">{props.children}</div>;
+export const MenuLabel = (props: {children: ReactNode}) => <div className="dk-menu-label">{props.children}</div>;
 
-export const MenuSeparator = () => <div class="dk-menu-sep" role="separator" />;
+export const MenuSeparator = () => <div className="dk-menu-sep" role="separator" />;

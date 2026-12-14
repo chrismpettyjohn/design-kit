@@ -1,90 +1,71 @@
-import {slots} from '../utils/slots';
+import {useState, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode} from 'react';
 import {Icon} from './icons';
-import {cx} from '../utils/cx';
-import {Dynamic} from 'solid-js/web';
+import {cx, has} from '../utils/cx';
 import {storage} from '../utils/storage';
 import {copyText} from '../utils/clipboard';
-import {createSignal, Show, splitProps, type JSX} from 'solid-js';
 
-export function ListSection(props: {title?: JSX.Element; foot?: JSX.Element; collapse?: string; class?: string; children: JSX.Element}) {
-  const s = slots(props, ['title', 'foot']);
-  const foot = () => (
-    <Show when={s.foot()}>
-      <p class="dk-list-foot">{s.foot()}</p>
-    </Show>
-  );
-  if (props.collapse) {
-    const key = `dk-section:${props.collapse}`;
-    const onToggle = (e: Event) => {
-      const closed = !(e.currentTarget as HTMLDetailsElement).open;
+export function ListSection(props: {title?: ReactNode; foot?: ReactNode; collapse?: string; className?: string; children: ReactNode}) {
+  const key = props.collapse ? `dk-section:${props.collapse}` : '';
+  const [initiallyOpen] = useState(() => !key || storage.get(key) !== 'closed');
+  const foot = has(props.foot) && <p className="dk-list-foot">{props.foot}</p>;
+  if (key) {
+    const onToggle = (e: {currentTarget: HTMLDetailsElement}) => {
+      const closed = !e.currentTarget.open;
       if (closed !== (storage.get(key) === 'closed')) storage.set(key, closed ? 'closed' : null);
     };
     return (
-      <details class={cx('dk-list-section', props.class)} open={storage.get(key) !== 'closed'} onToggle={onToggle}>
-        <summary class="dk-list-title">
-          <span class="dk-list-title-text">{s.title()}</span>
+      <details className={cx('dk-list-section', props.className)} open={initiallyOpen} onToggle={onToggle}>
+        <summary className="dk-list-title">
+          <span className="dk-list-title-text">{props.title}</span>
           {Icon.chevron()}
         </summary>
-        <div class="dk-group">{props.children}</div>
-        {foot()}
+        <div className="dk-group">{props.children}</div>
+        {foot}
       </details>
     );
   }
   return (
-    <section class={cx('dk-list-section', props.class)}>
-      <Show when={s.title()}>
-        <div class="dk-list-title">{s.title()}</div>
-      </Show>
-      <div class="dk-group">{props.children}</div>
-      {foot()}
+    <section className={cx('dk-list-section', props.className)}>
+      {has(props.title) && <div className="dk-list-title">{props.title}</div>}
+      <div className="dk-group">{props.children}</div>
+      {foot}
     </section>
   );
 }
 
-export const Group = (props: {class?: string; children: JSX.Element}) => <div class={cx('dk-group', props.class)}>{props.children}</div>;
+export const Group = (props: {className?: string; children: ReactNode}) => <div className={cx('dk-group', props.className)}>{props.children}</div>;
 
 export type CellContentProps = {
-  lead?: JSX.Element;
-  title?: JSX.Element;
-  detail?: JSX.Element;
-  label?: JSX.Element;
-  value?: JSX.Element;
-  trailing?: JSX.Element;
+  lead?: ReactNode;
+  title?: ReactNode;
+  detail?: ReactNode;
+  label?: ReactNode;
+  value?: ReactNode;
+  trailing?: ReactNode;
   chevron?: boolean;
   checked?: boolean;
-  children?: JSX.Element;
+  children?: ReactNode;
 };
 
 export function CellContent(props: CellContentProps) {
-  const s = slots(props, ['lead', 'label', 'title', 'detail', 'value']);
   return (
     <>
-      <Show when={s.lead()}>
-        <span class="dk-cell-lead">{s.lead()}</span>
-      </Show>
-      <Show when={s.label()}>
-        <span class="dk-cell-label">{s.label()}</span>
-      </Show>
-      <Show when={s.title() || s.detail()}>
-        <span class="dk-cell-body">
-          <span class="dk-cell-title">{s.title()}</span>
-          <Show when={s.detail()}>
-            <span class="dk-cell-detail">{s.detail()}</span>
-          </Show>
+      {has(props.lead) && <span className="dk-cell-lead">{props.lead}</span>}
+      {has(props.label) && <span className="dk-cell-label">{props.label}</span>}
+      {(has(props.title) || has(props.detail)) && (
+        <span className="dk-cell-body">
+          <span className="dk-cell-title">{props.title}</span>
+          {has(props.detail) && <span className="dk-cell-detail">{props.detail}</span>}
         </span>
-      </Show>
+      )}
       {props.children}
-      <Show when={s.value()}>
-        <span class="dk-cell-value">{s.value()}</span>
-      </Show>
+      {has(props.value) && <span className="dk-cell-value">{props.value}</span>}
       {props.trailing}
-      <Show when={props.checked}>{Icon.check()}</Show>
-      <Show when={props.chevron}>{Icon.chevron()}</Show>
+      {props.checked && Icon.check()}
+      {props.chevron && Icon.chevron()}
     </>
   );
 }
-
-const CONTENT_KEYS = ['lead', 'title', 'detail', 'label', 'value', 'trailing', 'chevron', 'checked', 'children'] as const;
 
 export type CellProps = CellContentProps & {
   indent?: boolean;
@@ -94,45 +75,66 @@ export type CellProps = CellContentProps & {
   child?: boolean;
   stack?: boolean;
   href?: string;
-  onClick?: JSX.EventHandler<HTMLElement, MouseEvent>;
+  onClick?: (e: MouseEvent<HTMLElement>) => void;
   disabled?: boolean;
-  class?: string;
-} & Omit<JSX.HTMLAttributes<HTMLElement>, 'title' | 'onClick' | 'ref' | 'children'>;
+  className?: string;
+} & Omit<HTMLAttributes<HTMLElement>, 'title' | 'onClick' | 'children'>;
 
-export function Cell(props: CellProps) {
-  const [content, own, rest] = splitProps(props, CONTENT_KEYS, ['indent', 'action', 'danger', 'parent', 'child', 'stack', 'href', 'onClick', 'disabled', 'class']);
-  const lead = slots(content, ['lead']).lead;
-  const tag = () => (own.href ? 'a' : own.onClick ? 'button' : 'div');
+export function Cell({
+  lead,
+  title,
+  detail,
+  label,
+  value,
+  trailing,
+  chevron,
+  checked,
+  children,
+  indent,
+  action,
+  danger,
+  parent,
+  child,
+  stack,
+  href,
+  onClick,
+  disabled,
+  className,
+  ...rest
+}: CellProps) {
+  const Tag = href ? 'a' : onClick ? 'button' : 'div';
+  const tagProps = Tag === 'a' ? {href} : Tag === 'button' ? {type: 'button' as const, disabled} : {};
   return (
-    <Dynamic
-      component={tag() as 'div'}
+    <Tag
       {...rest}
-      {...(tag() === 'a' ? {href: own.href} : tag() === 'button' ? {type: 'button', disabled: own.disabled} : {})}
-      onClick={own.onClick}
-      class={cx(
+      {...tagProps}
+      onClick={onClick}
+      className={cx(
         'dk-cell',
-        !!lead() && 'lead',
-        own.indent && 'indent',
-        own.action && 'action',
-        own.danger && 'danger',
-        own.parent && 'parent',
-        own.child && 'child',
-        own.stack && 'stack',
-        own.class,
+        has(lead) && 'lead',
+        indent && 'indent',
+        action && 'action',
+        danger && 'danger',
+        parent && 'parent',
+        child && 'child',
+        stack && 'stack',
+        className,
       )}
     >
-      <CellContent {...content} lead={lead()} />
-    </Dynamic>
+      <CellContent lead={lead} title={title} detail={detail} label={label} value={value} trailing={trailing} chevron={chevron} checked={checked}>
+        {children}
+      </CellContent>
+    </Tag>
   );
 }
 
-export function CopyCell(props: {label: JSX.Element; value: string; copyLabel?: string; copiedLabel?: string; extra?: JSX.Element}) {
-  const [done, setDone] = createSignal(false);
+export function CopyCell(props: {label: ReactNode; value: string; copyLabel?: string; copiedLabel?: string; extra?: ReactNode}) {
+  const [done, setDone] = useState(false);
   return (
-    <div class="dk-cell dk-copy-cell">
+    <div className="dk-cell dk-copy-cell">
       <button
         type="button"
-        class="dk-copy-hit"
+        className="dk-copy-hit"
         onClick={async e => {
           if (await copyText(props.value, e.currentTarget)) {
             setDone(true);
@@ -142,8 +144,8 @@ export function CopyCell(props: {label: JSX.Element; value: string; copyLabel?: 
       >
         <CellContent
           title={props.label}
-          detail={<span class="dk-mono">{props.value}</span>}
-          value={<span aria-live="polite">{done() ? (props.copiedLabel ?? 'Copied') : (props.copyLabel ?? 'Copy')}</span>}
+          detail={<span className="dk-mono">{props.value}</span>}
+          value={<span aria-live="polite">{done ? (props.copiedLabel ?? 'Copied') : (props.copyLabel ?? 'Copy')}</span>}
         />
       </button>
       {props.extra}
@@ -160,50 +162,53 @@ export function SwipeRow(props: {
   onAction: () => void;
   actionLabel?: string;
   busy?: boolean;
-  children: JSX.Element;
+  children: ReactNode;
 }) {
-  const [drag, setDrag] = createSignal<number | null>(null);
-  let start: {x: number; y: number; base: number} | null = null;
-  let horizontal = false;
+  const [drag, setDrag] = useState<number | null>(null);
+  const [gesture] = useState(() => ({start: null as {x: number; y: number; base: number} | null, horizontal: false, drag: null as number | null}));
 
-  const offset = () => drag() ?? (props.open ? -SWIPE_REVEAL : 0);
-
-  const down = (e: PointerEvent) => {
-    if (e.button !== 0) return;
-    start = {x: e.clientX, y: e.clientY, base: props.open ? -SWIPE_REVEAL : 0};
-    horizontal = false;
+  const offset = drag ?? (props.open ? -SWIPE_REVEAL : 0);
+  const update = (d: number | null) => {
+    gesture.drag = d;
+    setDrag(d);
   };
-  const move = (e: PointerEvent) => {
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    gesture.start = {x: e.clientX, y: e.clientY, base: props.open ? -SWIPE_REVEAL : 0};
+    gesture.horizontal = false;
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const start = gesture.start;
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (!horizontal) {
-      if (Math.abs(dy) > SWIPE_SLOP && Math.abs(dy) > Math.abs(dx)) return void (start = null);
+    if (!gesture.horizontal) {
+      if (Math.abs(dy) > SWIPE_SLOP && Math.abs(dy) > Math.abs(dx)) return void (gesture.start = null);
       if (Math.abs(dx) < SWIPE_SLOP) return;
-      horizontal = true;
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      gesture.horizontal = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
     }
     const x = start.base + dx;
-    setDrag(x < -SWIPE_REVEAL ? -SWIPE_REVEAL + (x + SWIPE_REVEAL) / 3 : Math.min(0, x));
+    update(x < -SWIPE_REVEAL ? -SWIPE_REVEAL + (x + SWIPE_REVEAL) / 3 : Math.min(0, x));
   };
   const up = () => {
-    const d = drag();
-    if (start && !horizontal && props.open) props.onOpen(false);
+    const d = gesture.drag;
+    if (gesture.start && !gesture.horizontal && props.open) props.onOpen(false);
     else if (d != null) props.onOpen(d < -SWIPE_REVEAL / 2);
-    start = null;
-    horizontal = false;
-    setDrag(null);
+    gesture.start = null;
+    gesture.horizontal = false;
+    update(null);
   };
 
   return (
-    <div class="dk-cell dk-swipe">
-      <button type="button" class="dk-swipe-action" tabindex={props.open ? 0 : -1} disabled={props.busy} onClick={() => props.onAction()}>
+    <div className="dk-cell dk-swipe">
+      <button type="button" className="dk-swipe-action" tabIndex={props.open ? 0 : -1} disabled={props.busy} onClick={() => props.onAction()}>
         {props.actionLabel ?? 'Delete'}
       </button>
       <div
-        class="dk-swipe-content"
-        classList={{dragging: drag() != null}}
-        style={{transform: `translateX(${offset()}px)`}}
+        className={cx('dk-swipe-content', drag != null && 'dragging')}
+        style={{transform: `translateX(${offset}px)`}}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

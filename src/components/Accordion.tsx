@@ -1,9 +1,11 @@
+import {flushSync} from 'react-dom';
 import {CellContent} from './List';
-import {createContext, createSignal, onCleanup, onMount, Show, useContext, type JSX} from 'solid-js';
+import {cx} from '../utils/cx';
+import {createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode} from 'react';
 
-type AccordionItem = {el: HTMLDetailsElement; body: () => HTMLElement | undefined; isOpen: () => boolean; close: (ms?: number) => void};
+type AccordionItem = {el: HTMLDetailsElement | null; body: () => HTMLElement | null; isOpen: () => boolean; close: (ms?: number) => void};
 type AccordionLink = Set<AccordionItem>;
-const AccordionLinkContext = createContext<AccordionLink | undefined>();
+const AccordionLinkContext = createContext<AccordionLink | undefined>(undefined);
 
 const ACC_MS = 380;
 const ACC_MS_MAX = 700;
@@ -29,7 +31,7 @@ function tween(ms: number, frame: (k: number, t: number) => void, done?: () => v
 }
 
 const othersOpen = (link: AccordionLink | undefined, el: HTMLDetailsElement) =>
-  link ? [...link].filter(o => o.el !== el && o.isOpen() && !o.el.contains(el)) : [];
+  link ? [...link].filter(o => o.el && o.el !== el && o.isOpen() && !o.el.contains(el)) : [];
 
 function scroller(el: HTMLElement) {
   for (let n = el.parentElement; n; n = n.parentElement) {
@@ -52,33 +54,49 @@ function scrollAlongside(el: HTMLElement, closed: {el: HTMLElement; height: numb
   tween(ms, k => (sc.scrollTop = from + (to - from) * k));
 }
 
-export function Accordion(props: {label: JSX.Element; value?: JSX.Element; open?: boolean; onToggle?: (open: boolean) => void; children: JSX.Element}) {
+export function Accordion(props: {label: ReactNode; value?: ReactNode; open?: boolean; onToggle?: (open: boolean) => void; children: ReactNode}) {
   const link = useContext(AccordionLinkContext);
-  let el!: HTMLDetailsElement;
-  let body: HTMLDivElement | undefined;
-  let run = 0;
-  const [shown, setShown] = createSignal(!!props.open);
-  const [target, setTarget] = createSignal(!!props.open);
+  const elRef = useRef<HTMLDetailsElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const run = useRef(0);
+  const onToggleProp = useRef(props.onToggle);
+  onToggleProp.current = props.onToggle;
+  const [shown, setShownState] = useState(!!props.open);
+  const [target, setTargetState] = useState(!!props.open);
+  const shownRef = useRef(shown);
+  const targetRef = useRef(target);
+  const setShown = (v: boolean, sync = false) => {
+    shownRef.current = v;
+    if (sync) flushSync(() => setShownState(v));
+    else setShownState(v);
+  };
+  const setTarget = (v: boolean) => {
+    targetRef.current = v;
+    setTargetState(v);
+  };
 
   const prepareOpen = () => {
-    if (!shown()) {
+    const el = elRef.current!;
+    if (!shownRef.current) {
       el.open = true;
-      setShown(true);
+      setShown(true, true);
+      const body = bodyRef.current;
       if (!body?.isConnected) return 0;
       body.style.height = '0px';
       body.style.overflow = 'hidden';
       body.style.opacity = '0';
     }
+    const body = bodyRef.current;
     return body?.isConnected ? body.scrollHeight - body.offsetHeight : 0;
   };
 
   const animate = (open: boolean, ms?: number) => {
-    if (open === target()) return;
-    const token = ++run;
+    if (open === targetRef.current) return;
+    const token = ++run.current;
     setTarget(open);
-    props.onToggle?.(open);
+    onToggleProp.current?.(open);
     if (open) prepareOpen();
-    const b = body;
+    const b = bodyRef.current;
     if (!b?.isConnected) return;
     const from = b.offsetHeight;
     const to = open ? b.scrollHeight : 0;
@@ -89,64 +107,70 @@ export function Accordion(props: {label: JSX.Element; value?: JSX.Element; open?
     tween(
       ms ?? duration(Math.abs(to - from)),
       (k, t) => {
-        if (token !== run) return;
+        if (token !== run.current) return;
         b.style.height = `${from + (to - from) * k}px`;
         b.style.opacity = String(fadeFrom + (fadeTo - fadeFrom) * (open ? t : k));
       },
       () => {
-        if (token !== run) return;
+        if (token !== run.current) return;
         b.style.height = '';
         b.style.overflow = '';
         b.style.opacity = '';
         if (!open) {
-          el.open = false;
+          if (elRef.current) elRef.current.open = false;
           setShown(false);
         }
       },
     );
   };
 
-  const item: AccordionItem = {el: undefined!, body: () => body, isOpen: target, close: ms => animate(false, ms)};
-  onMount(() => {
-    item.el = el;
-    link?.add(item);
-  });
-  onCleanup(() => link?.delete(item));
+  const item = useRef<AccordionItem>(null!);
+  item.current ??= {el: null, body: () => bodyRef.current, isOpen: () => targetRef.current, close: () => {}};
+  item.current.close = ms => animate(false, ms);
+  useEffect(() => {
+    const it = item.current;
+    it.el = elRef.current;
+    link?.add(it);
+    return () => void link?.delete(it);
+  }, [link]);
 
   const onClick = (e: MouseEvent) => {
     e.preventDefault();
-    if (target()) return animate(false);
+    const el = elRef.current!;
+    if (targetRef.current) return animate(false);
     const others = othersOpen(link, el);
-    const closed = others.map(o => ({el: o.el, height: o.body()?.offsetHeight ?? 0}));
+    const closed = others.map(o => ({el: o.el!, height: o.body()?.offsetHeight ?? 0}));
     const ms = duration(Math.max(prepareOpen(), ...closed.map(c => c.height)));
     others.forEach(o => o.close(ms));
     animate(true, ms);
     scrollAlongside(el, closed, ms);
   };
   const onToggle = () => {
+    const el = elRef.current!;
     if (!el.open) return;
     othersOpen(link, el).forEach(o => o.close());
-    if (!target()) {
+    if (!targetRef.current) {
       setTarget(true);
       setShown(true);
-      props.onToggle?.(true);
+      onToggleProp.current?.(true);
     }
   };
   return (
-    <details ref={el} class="dk-acc" classList={{closing: !target()}} open={props.open} onToggle={onToggle}>
-      <summary class="dk-cell" onClick={onClick}>
+    <details ref={elRef} className={cx('dk-acc', !target && 'closing')} open={props.open} onToggle={onToggle}>
+      <summary className="dk-cell" onClick={onClick}>
         <CellContent title={props.label} value={props.value} chevron />
       </summary>
-      <Show when={shown()}>
-        <div ref={body} class="dk-acc-body">
+      {shown && (
+        <div ref={bodyRef} className="dk-acc-body">
           {props.children}
         </div>
-      </Show>
+      )}
     </details>
   );
 }
 
-export function AccordionGroup(props: {children: JSX.Element}) {
-  const link = useContext(AccordionLinkContext) ?? new Set<AccordionItem>();
-  return <AccordionLinkContext.Provider value={link}>{props.children}</AccordionLinkContext.Provider>;
+export function AccordionGroup(props: {children: ReactNode}) {
+  const outer = useContext(AccordionLinkContext);
+  const [own] = useState(() => new Set<AccordionItem>());
+  return <AccordionLinkContext.Provider value={outer ?? own}>{props.children}</AccordionLinkContext.Provider>;
 }

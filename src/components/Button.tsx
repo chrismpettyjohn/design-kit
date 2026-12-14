@@ -1,6 +1,5 @@
-import {Dynamic} from 'solid-js/web';
-import {cx, px} from '../utils/cx';
-import {splitProps, type JSX} from 'solid-js';
+import type {AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode} from 'react';
+import {cx, px, vars} from '../utils/cx';
 
 export type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'gray' | 'tinted' | 'danger' | 'plain';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -10,61 +9,58 @@ type Common = {
   size?: ButtonSize;
   block?: boolean;
   round?: boolean;
-  icon?: JSX.Element;
-  class?: string;
-  children?: JSX.Element;
+  icon?: ReactNode;
+  className?: string;
+  children?: ReactNode;
 };
 
 export type ButtonProps = Common &
-  (({href?: undefined} & JSX.ButtonHTMLAttributes<HTMLButtonElement>) | ({href: string} & JSX.AnchorHTMLAttributes<HTMLAnchorElement>));
+  (({href?: undefined} & ButtonHTMLAttributes<HTMLButtonElement>) | ({href: string} & AnchorHTMLAttributes<HTMLAnchorElement>));
 
-export function Button(props: ButtonProps) {
-  const [own, rest] = splitProps(props, ['variant', 'size', 'block', 'round', 'icon', 'class', 'children']);
-  const isLink = () => (rest as {href?: string}).href !== undefined;
+export function Button({variant, size, block, round, icon, className, children, ...rest}: ButtonProps) {
+  const cls = cx('dk-btn', variant !== 'primary' && variant, size !== 'md' && size, block && 'block', round && 'round', className);
+  if (rest.href !== undefined)
+    return (
+      <a {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)} className={cls}>
+        {icon}
+        {children}
+      </a>
+    );
   return (
-    <Dynamic
-      component={(isLink() ? 'a' : 'button') as 'button'}
-      type={isLink() ? undefined : 'button'}
-      {...(rest as JSX.ButtonHTMLAttributes<HTMLButtonElement>)}
-      class={cx(
-        'dk-btn',
-        own.variant !== 'primary' && own.variant,
-        own.size !== 'md' && own.size,
-        own.block && 'block',
-        own.round && 'round',
-        own.class,
-      )}
-    >
-      {own.icon}
-      {own.children}
-    </Dynamic>
-  );
-}
-
-export function IconButton(
-  props: {label: string; tinted?: boolean; spinning?: boolean; size?: number; children: JSX.Element} & Omit<
-    JSX.ButtonHTMLAttributes<HTMLButtonElement>,
-    'children'
-  >,
-) {
-  const [own, rest] = splitProps(props, ['label', 'tinted', 'spinning', 'size', 'class', 'children', 'style']);
-  return (
-    <button
-      type="button"
-      aria-label={own.label}
-      title={own.label}
-      {...rest}
-      class={cx('dk-icon-btn', own.tinted && 'tinted', own.spinning && 'spin', own.class)}
-      style={{'--dk-icon-btn-size': px(own.size)}}
-    >
-      {own.children}
+    <button type="button" {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)} className={cls}>
+      {icon}
+      {children}
     </button>
   );
 }
 
-export function PillButton(props: {hidden?: boolean; onClick: () => void; children: JSX.Element}) {
+export function IconButton({
+  label,
+  tinted,
+  spinning,
+  size,
+  className,
+  children,
+  style,
+  ...rest
+}: {label: string; tinted?: boolean; spinning?: boolean; size?: number; children: ReactNode} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>) {
   return (
-    <button type="button" class="dk-pill-btn" disabled={props.hidden} aria-hidden={props.hidden} onClick={() => props.onClick()}>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      {...rest}
+      className={cx('dk-icon-btn', tinted && 'tinted', spinning && 'spin', className)}
+      style={{...style, ...vars({'--dk-icon-btn-size': px(size)})}}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function PillButton(props: {hidden?: boolean; onClick: () => void; children: ReactNode}) {
+  return (
+    <button type="button" className="dk-pill-btn" disabled={props.hidden} aria-hidden={props.hidden} onClick={() => props.onClick()}>
       {props.children}
     </button>
   );
