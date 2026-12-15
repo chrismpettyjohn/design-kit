@@ -3,7 +3,7 @@ import {Cell, Group, ListSection} from './List';
 import {cx, has, px, vars} from '../utils/cx';
 import {useAction} from '../utils/action';
 import {create} from 'zustand';
-import {Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 
 type StackEntry = {close: () => void};
 
@@ -35,7 +35,9 @@ export type SheetProps = {
 export function Sheet(props: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(props.onClose);
-  onCloseRef.current = props.onClose;
+  useLayoutEffect(() => {
+    onCloseRef.current = props.onClose;
+  });
   const [entry] = useState<StackEntry>(() => ({close: () => onCloseRef.current()}));
   const stack = useSheetStack(s => s.entries);
   const depth = props.open ? stack.indexOf(entry) : -1;
@@ -153,8 +155,7 @@ export function ActionSheet(props: {open: boolean; onClose: () => void; title?: 
 }
 
 /** Reads a trimmed form field from a submit event. Safe to call after an `await`. */
-export const formValue = (e: {target: EventTarget | null}, name: string) =>
-  String(new FormData(e.target as HTMLFormElement).get(name) ?? '').trim();
+export const formValue = (e: {target: EventTarget | null}, name: string) => String(new FormData(e.target as HTMLFormElement).get(name) ?? '').trim();
 
 export function FormSheet(props: {
   open: boolean;

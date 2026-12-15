@@ -1,7 +1,7 @@
 import {flushSync} from 'react-dom';
 import {CellContent} from './List';
 import {cx} from '../utils/cx';
-import {createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode} from 'react';
+import {createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode} from 'react';
 
 type AccordionItem = {el: HTMLDetailsElement | null; body: () => HTMLElement | null; isOpen: () => boolean; close: (ms?: number) => void};
 type AccordionLink = Set<AccordionItem>;
@@ -60,7 +60,9 @@ export function Accordion(props: {label: ReactNode; value?: ReactNode; open?: bo
   const bodyRef = useRef<HTMLDivElement>(null);
   const run = useRef(0);
   const onToggleProp = useRef(props.onToggle);
-  onToggleProp.current = props.onToggle;
+  useLayoutEffect(() => {
+    onToggleProp.current = props.onToggle;
+  });
   const [shown, setShownState] = useState(!!props.open);
   const [target, setTargetState] = useState(!!props.open);
   const shownRef = useRef(shown);
@@ -126,7 +128,9 @@ export function Accordion(props: {label: ReactNode; value?: ReactNode; open?: bo
 
   const item = useRef<AccordionItem>(null!);
   item.current ??= {el: null, body: () => bodyRef.current, isOpen: () => targetRef.current, close: () => {}};
-  item.current.close = ms => animate(false, ms);
+  useLayoutEffect(() => {
+    item.current.close = ms => animate(false, ms);
+  });
   useEffect(() => {
     const it = item.current;
     it.el = elRef.current;

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {sameKey} from './sameKey';
 
 export type Resource<T> = {
@@ -12,7 +12,6 @@ export type Resource<T> = {
   mutate: (v: T | undefined | ((prev: T | undefined) => T | undefined)) => void;
 };
 
-type Source = unknown;
 const NONE = Symbol('none');
 
 /**
@@ -25,9 +24,11 @@ export function useResource<T, S>(a: unknown, b?: (source: S) => Promise<T>): Re
   const source = (b ? a : NONE) as S | typeof NONE | false | null | undefined;
   const fetcher = (b ?? a) as (source: S) => Promise<T>;
   const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
   const sourceRef = useRef(source);
-  sourceRef.current = source;
+  useLayoutEffect(() => {
+    fetcherRef.current = fetcher;
+    sourceRef.current = source;
+  });
   const [key, setKey] = useState(source);
   if (!sameKey(key, source)) setKey(source);
   const run = useRef(0);

@@ -1,8 +1,10 @@
-import {useEffect, useRef, type RefObject} from 'react';
+import {useEffect, useLayoutEffect, useRef, type RefObject} from 'react';
 
 export function useDismiss(root: RefObject<HTMLElement | null>, close: () => void, active = true) {
   const closeRef = useRef(close);
-  closeRef.current = close;
+  useLayoutEffect(() => {
+    closeRef.current = close;
+  });
   useEffect(() => {
     if (!active) return;
     const onPress = (e: Event) => {

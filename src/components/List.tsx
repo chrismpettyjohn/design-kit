@@ -1,4 +1,4 @@
-import {useState, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode} from 'react';
 import {Icon} from './icons';
 import {cx, has} from '../utils/cx';
 import {storage} from '../utils/storage';
@@ -130,16 +130,18 @@ export function Cell({
 
 export function CopyCell(props: {label: ReactNode; value: string; copyLabel?: string; copiedLabel?: string; extra?: ReactNode}) {
   const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(false), 1500);
+    return () => clearTimeout(t);
+  }, [done]);
   return (
     <div className="dk-cell dk-copy-cell">
       <button
         type="button"
         className="dk-copy-hit"
         onClick={async e => {
-          if (await copyText(props.value, e.currentTarget)) {
-            setDone(true);
-            setTimeout(() => setDone(false), 1500);
-          }
+          if (await copyText(props.value, e.currentTarget)) setDone(true);
         }}
       >
         <CellContent
@@ -165,39 +167,43 @@ export function SwipeRow(props: {
   children: ReactNode;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
-  const [gesture] = useState(() => ({start: null as {x: number; y: number; base: number} | null, horizontal: false, drag: null as number | null}));
+  const g = useRef<{start: {x: number; y: number; base: number} | null; horizontal: boolean; drag: number | null}>({
+    start: null,
+    horizontal: false,
+    drag: null,
+  });
 
   const offset = drag ?? (props.open ? -SWIPE_REVEAL : 0);
   const update = (d: number | null) => {
-    gesture.drag = d;
+    g.current.drag = d;
     setDrag(d);
   };
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    gesture.start = {x: e.clientX, y: e.clientY, base: props.open ? -SWIPE_REVEAL : 0};
-    gesture.horizontal = false;
+    g.current.start = {x: e.clientX, y: e.clientY, base: props.open ? -SWIPE_REVEAL : 0};
+    g.current.horizontal = false;
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
-    const start = gesture.start;
+    const start = g.current.start;
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (!gesture.horizontal) {
-      if (Math.abs(dy) > SWIPE_SLOP && Math.abs(dy) > Math.abs(dx)) return void (gesture.start = null);
+    if (!g.current.horizontal) {
+      if (Math.abs(dy) > SWIPE_SLOP && Math.abs(dy) > Math.abs(dx)) return void (g.current.start = null);
       if (Math.abs(dx) < SWIPE_SLOP) return;
-      gesture.horizontal = true;
+      g.current.horizontal = true;
       e.currentTarget.setPointerCapture(e.pointerId);
     }
     const x = start.base + dx;
     update(x < -SWIPE_REVEAL ? -SWIPE_REVEAL + (x + SWIPE_REVEAL) / 3 : Math.min(0, x));
   };
   const up = () => {
-    const d = gesture.drag;
-    if (gesture.start && !gesture.horizontal && props.open) props.onOpen(false);
+    const d = g.current.drag;
+    if (g.current.start && !g.current.horizontal && props.open) props.onOpen(false);
     else if (d != null) props.onOpen(d < -SWIPE_REVEAL / 2);
-    gesture.start = null;
-    gesture.horizontal = false;
+    g.current.start = null;
+    g.current.horizontal = false;
     update(null);
   };
 
