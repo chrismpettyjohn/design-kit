@@ -1,6 +1,6 @@
 {
   "name": "@ex-operato/design-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "React UI library: grouped lists, sheets, stat tiles, calendars, and editorial layout, with light/dark tokens.",
   "keywords": [
     "react",
