@@ -13,6 +13,18 @@ export const daysInMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth() +
 export const longDay = (d: Date) => LONG_DAY.format(d);
 export const weekday = (d: Date) => WEEKDAY.format(d);
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Local time as `YYYY-MM-DDTHH:mm`, the value format of `<input type="datetime-local">`. */
+export const toLocalInput = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/** `day` at the hour and minute of `clock`, or now if that would be in the future. */
+export function onDay(day: Date, clock = new Date()) {
+  const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), clock.getHours(), clock.getMinutes());
+  return isFuture(d) ? new Date() : d;
+}
+
 export function ago(when: string | Date | null | undefined) {
   if (!when) return 'never';
   const s = Math.round((Date.now() - new Date(when).getTime()) / 1000);

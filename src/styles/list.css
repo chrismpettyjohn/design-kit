@@ -65,6 +65,12 @@ details.dk-list-section:not([open]) {
   border-radius: var(--dk-radius);
   background: var(--dk-surface);
 }
+.dk-group:empty {
+  display: none;
+}
+.dk-group:has(.dk-menu-pop) {
+  overflow: visible;
+}
 
 .dk-cell {
   position: relative;

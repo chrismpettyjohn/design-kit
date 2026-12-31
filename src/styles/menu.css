@@ -35,6 +35,7 @@
   position: absolute;
   top: calc(100% + 6px);
   z-index: 20;
+  scroll-margin: 8px;
   display: flex;
   flex-direction: column;
   min-width: 220px;
@@ -44,6 +45,13 @@
   background: var(--dk-surface);
   box-shadow: var(--dk-shadow-pop);
   animation: dk-fade-in 0.12s ease-out;
+}
+.dk-menu-pop.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.dk-options-menu {
+  display: contents;
 }
 .dk-menu-pop.end {
   right: 0;
@@ -106,6 +114,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.dk-menu-item-text:has(> .dk-count-badge) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dk-menu-item svg {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 .dk-menu-item .dk-check {
   flex: none;

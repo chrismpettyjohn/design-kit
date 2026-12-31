@@ -1,9 +1,38 @@
 import {Icon} from './icons';
 import {cx, has, px} from '../utils/cx';
 import {useDismiss} from '../utils/dismiss';
-import {createContext, useContext, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode} from 'react';
+import {IconButton} from './Button';
+import {createContext, useContext, useLayoutEffect, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type SyntheticEvent} from 'react';
 
 const MenuContext = createContext<{close: () => void} | undefined>(undefined);
+
+const EDGE_PX = 8;
+
+/** The open menu. Opens upwards when there's no room below, and scrolls itself into view. */
+function MenuPop(props: {align: 'start' | 'end'; minWidth?: number; children: ReactNode}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fitted, setFitted] = useState({up: false});
+  useLayoutEffect(() => {
+    const pop = ref.current!;
+    const fit = () => {
+      const {top, bottom} = pop.parentElement!.getBoundingClientRect();
+      const need = pop.offsetHeight + EDGE_PX * 2;
+      setFitted({up: window.innerHeight - bottom < need && top >= need});
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(pop);
+    return () => seen.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    ref.current!.scrollIntoView({block: 'nearest'});
+  }, [fitted]);
+  return (
+    <div ref={ref} className={cx('dk-menu-pop', props.align, fitted.up && 'up')} role="menu" style={{minWidth: px(props.minWidth)}}>
+      {props.children}
+    </div>
+  );
+}
 
 export function Menu(props: {
   trigger: (p: {open: boolean; toggle: () => void}) => ReactNode;
@@ -20,12 +49,35 @@ export function Menu(props: {
       <div className="dk-menu" ref={root}>
         {props.trigger({open, toggle: () => setOpen(o => !o)})}
         {open && (
-          <div className={cx('dk-menu-pop', props.align ?? 'end')} role="menu" style={{minWidth: px(props.minWidth)}}>
+          <MenuPop align={props.align ?? 'end'} minWidth={props.minWidth}>
             {props.children}
-          </div>
+          </MenuPop>
         )}
       </div>
     </MenuContext.Provider>
+  );
+}
+
+const contain = (e: SyntheticEvent) => {
+  e.preventDefault();
+  e.stopPropagation();
+};
+
+/** A "…" button with a menu of actions. Safe inside a clickable row or `<summary>`: taps don't reach it. */
+export function OptionsMenu(props: {label: string; minWidth?: number; children: ReactNode}) {
+  return (
+    <span className="dk-options-menu" role="presentation" onClick={contain} onKeyDown={e => e.stopPropagation()}>
+      <Menu
+        minWidth={props.minWidth}
+        trigger={t => (
+          <IconButton label={props.label} aria-haspopup="menu" aria-expanded={t.open} onClick={t.toggle}>
+            {Icon.more()}
+          </IconButton>
+        )}
+      >
+        {props.children}
+      </Menu>
+    </span>
   );
 }
 

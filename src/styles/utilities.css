@@ -34,3 +34,6 @@
 .dk-tone-bad {
   color: var(--dk-bad-text);
 }
+.dk-quiet {
+  color: var(--dk-text-2);
+}

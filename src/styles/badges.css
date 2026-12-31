@@ -14,6 +14,44 @@
   color: var(--dk-tone);
   background: color-mix(in srgb, var(--dk-tone) 15%, transparent);
 }
+.dk-badge.ok {
+  color: var(--dk-good-text);
+}
+.dk-badge.warn {
+  color: var(--dk-warn-text);
+}
+.dk-badge.bad {
+  color: var(--dk-bad-text);
+}
+
+.dk-count-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.dk-count-badge {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--dk-radius-pill);
+  background: var(--dk-red);
+  color: #fff;
+  font-size: var(--dk-text-xs);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.dk-count-badge.corner {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: var(--dk-text-2xs);
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--dk-surface);
+}
 
 .dk-chips {
   display: flex;

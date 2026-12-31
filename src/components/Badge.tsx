@@ -29,6 +29,22 @@ export function Chips(props: {items: readonly string[]; className?: string}) {
   );
 }
 
+/** A small red count. With `on`, it sits on that element's corner, e.g. unread notifications on an avatar. */
+export function CountBadge(props: {label: string; on?: ReactNode; children: ReactNode}) {
+  const badge = (
+    <span className={cx('dk-count-badge', has(props.on) && 'corner')} role="img" aria-label={props.label}>
+      {props.children}
+    </span>
+  );
+  if (!has(props.on)) return badge;
+  return (
+    <span className="dk-count-anchor">
+      {props.on}
+      {badge}
+    </span>
+  );
+}
+
 export function StatusDot(props: {tone?: 'ok' | 'warn' | 'bad' | 'idle'; size?: 'sm' | 'lg'; corner?: boolean; label?: string}) {
   return (
     <span

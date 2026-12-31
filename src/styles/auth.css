@@ -1,0 +1,49 @@
+.dk-auth-card:has(.dk-auth-form) {
+  max-width: 480px;
+}
+.dk-auth-form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+.dk-auth-card > p + .dk-auth-form {
+  margin-top: 24px;
+}
+.dk-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dk-label-row a {
+  font-size: var(--dk-text-sm);
+}
+.dk-auth-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+}
+.dk-auth-actions.single {
+  grid-template-columns: 1fr;
+}
+.dk-auth-actions .dk-btn {
+  margin-top: 0;
+}
+.dk-auth-links {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: var(--dk-text-md);
+  text-align: center;
+}
+@media (max-width: 480px) {
+  .dk-auth-actions {
+    grid-template-columns: 1fr;
+  }
+  .dk-auth-actions > :last-child {
+    order: -1;
+  }
+}

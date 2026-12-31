@@ -11,6 +11,10 @@ export * from './components/Controls';
 export * from './components/Menu';
 export * from './components/Stat';
 export * from './components/Calendar';
+export * from './components/DateCell';
+export * from './components/Auth';
+export * from './components/Confirm';
+export * from './components/Feedback';
 
 export {cx, px, vars, has} from './utils/cx';
 export {copyText} from './utils/clipboard';

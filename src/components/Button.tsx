@@ -1,3 +1,4 @@
+import {Icon} from './icons';
 import type {AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode} from 'react';
 import {cx, px, vars} from '../utils/cx';
 
@@ -54,6 +55,22 @@ export function IconButton({
       style={{...style, ...vars({'--dk-icon-btn-size': px(size)})}}
     >
       {children}
+    </button>
+  );
+}
+
+/** A pill that opens a filter menu or sheet. `on` tints it; `clear` shows a cross, for a tap that removes the filter. */
+export function FilterButton({
+  on,
+  clear,
+  className,
+  children,
+  ...rest
+}: {on?: boolean; clear?: boolean; children: ReactNode} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>) {
+  return (
+    <button type="button" {...rest} className={cx('dk-filter-btn', on && 'on', className)}>
+      {children}
+      {clear ? Icon.close() : Icon.chevron()}
     </button>
   );
 }

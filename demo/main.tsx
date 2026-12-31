@@ -15,10 +15,15 @@ import {
   Cell,
   Chip,
   Chips,
+  confirmAction,
+  ConfirmHost,
   Container,
+  CountBadge,
+  DateCell,
   CopyCell,
   EmptyState,
   Field,
+  FilterButton,
   Footer,
   FormSheet,
   GlyphPicker,
@@ -32,6 +37,7 @@ import {
   IconButton,
   IconTile,
   ListSection,
+  LoadCell,
   LogoTile,
   Marquee,
   Menu,
@@ -42,6 +48,7 @@ import {
   MenuTrigger,
   MonthCalendar,
   Navbar,
+  OptionsMenu,
   PageHead,
   PostList,
   Prose,
@@ -88,6 +95,8 @@ function App() {
   const [query, setQuery] = useState('');
   const [color, setColor] = useState<GradientName>('indigo');
   const [glyph, setGlyph] = useState('house');
+  const [born, setBorn] = useState('');
+  const [picking, setPicking] = useState(false);
   const [checked, setChecked] = useState('Home');
 
   useEffect(() => applyTheme({variant: 'app'}), []);
@@ -104,7 +113,7 @@ function App() {
   return (
     <>
       <Navbar tone="tinted" brand={<Brand href="#" mark={<IconTile color="green">{Icon.wave()}</IconTile>} badge={false} name="@ex-operato/design-kit" />}>
-        <Menu trigger={t => <MenuTrigger {...t} avatar={<Avatar name="Chris" size={28} />} label="chris" />}>
+        <Menu trigger={t => <MenuTrigger {...t} avatar={<CountBadge label="3 unread" on={<Avatar name="Chris" size={28} />}>3</CountBadge>} label="chris" />}>
           <MenuHeader title="chris" detail="Signed in" />
           <MenuLabel>Collections</MenuLabel>
           {['Home', 'Office'].map(c => (
@@ -113,6 +122,10 @@ function App() {
             </MenuItem>
           ))}
           <MenuSeparator />
+          <MenuItem href="#">
+            Notifications
+            <CountBadge label="3 unread">3</CountBadge>
+          </MenuItem>
           <MenuItem href="#">Settings</MenuItem>
           <MenuItem danger>Log Out</MenuItem>
         </Menu>
@@ -189,6 +202,10 @@ function App() {
               <StatusDot tone="bad" />
               Down
             </span>
+            <FilterButton>All Events</FilterButton>
+            <FilterButton on clear>
+              User: Chris
+            </FilterButton>
             <Chip pressed={toggle} onClick={() => setToggle(!toggle)}>
               Toggle chip
             </Chip>
@@ -255,6 +272,20 @@ function App() {
           <Cell action onClick={() => setForm(true)}>
             Show form sheet…
           </Cell>
+          <Cell action danger onClick={() => void confirmAction({message: "Delete Monty and its history? This can't be undone.", action: 'Delete'})}>
+            Ask to confirm…
+          </Cell>
+          <DateCell title="Birthday" value={born} open={picking} clearable startView="years" onToggle={setPicking} onChange={setBorn} />
+          <Cell
+            title="Bridge"
+            trailing={
+              <OptionsMenu label="Bridge options">
+                <MenuItem>View Log</MenuItem>
+                <MenuItem danger>Remove</MenuItem>
+              </OptionsMenu>
+            }
+          />
+          <LoadCell what="people" error onRetry={() => {}} />
         </ListSection>
 
         <ListSection title="Climate history">
@@ -366,6 +397,7 @@ function App() {
         </Section>
       </Container>
 
+      <ConfirmHost />
       <Footer start={`© ${new Date().getFullYear()} @ex-operato/design-kit`} links={[{label: 'GitHub', href: '#'}, {label: 'RSS', href: '#'}]} />
 
       <Sheet open={sheet} onClose={() => setSheet(false)} title="Basking">
